@@ -2,14 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\kategories;
 use App\Models\MasterItem;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
 class MasterItemsController extends Controller
 {
     public function index()
     {
-        return view('master_items.index.index');
+        $kategories = kategories::all();
+        return view(
+            'master_items.index.index',
+            compact(
+                'kategories'
+            )
+
+        );
     }
 
     public function search(Request $request)
@@ -18,6 +27,9 @@ class MasterItemsController extends Controller
         $nama = $request->nama;
         $hargamin = $request->hargamin;
         $hargamax = $request->hargamax;
+
+
+        // dd($request->hargamin, $request->hargamax);
 
         $data_search = MasterItem::query();
 
@@ -65,12 +77,26 @@ class MasterItemsController extends Controller
             $kode = $data_item->kode;
         }
 
+
+
         $data_item->nama = $request->nama;
         $data_item->harga_beli = $request->harga_beli;
         $data_item->laba = $request->laba;
         $data_item->kode = $kode;
         $data_item->supplier = $request->supplier;
         $data_item->jenis = $request->jenis;
+        // $data_item->kate = $request->kategori_id;
+        $data_item->foto = $request->foto;
+
+        if ($request->hasFile('foto')) {
+            if ($method == 'edit' && $data_item->foto && file_exists(storage_path('app/public/' . $data_item->foto))) {
+                unlink(storage_path('app/public/' . $data_item->foto));
+            }
+        }
+
+        $path = $request->file('foto')->store('foto_items', 'public');
+        $data_item->foto = $path;
+
         $data_item->save();
 
         return redirect('master-items');
@@ -85,13 +111,12 @@ class MasterItemsController extends Controller
     public function updateRandomData()
     {
         $data = MasterItem::get();
-        foreach($data as $item)
-        {
+        foreach ($data as $item) {
             $kode = $item->id;
             $kode = str_pad($kode, 5, '0', STR_PAD_LEFT);
 
-            $item->harga_beli = rand(100,1000000);
-            $item->laba = rand(10,99);
+            $item->harga_beli = rand(100, 1000000);
+            $item->laba = rand(10, 99);
             $item->kode = $kode;
             $item->supplier = $this->getRandomSupplier();
             $item->jenis = $this->getRandomJenis();
@@ -101,15 +126,58 @@ class MasterItemsController extends Controller
 
     private function getRandomSupplier()
     {
-        $array = ['Tokopaedi','Bukulapuk','TokoBagas','E Commurz','Blublu'];
-        $random = rand(0,4);
+        $array = ['Tokopaedi', 'Bukulapuk', 'TokoBagas', 'E Commurz', 'Blublu'];
+        $random = rand(0, 4);
         return $array[$random];
     }
 
     private function getRandomJenis()
     {
-        $array = ['Obat','Alkes','Matkes','Umum','ATK'];
-        $random = rand(0,4);
+        $array = ['Obat', 'Alkes', 'Matkes', 'Umum', 'ATK'];
+        $random = rand(0, 4);
         return $array[$random];
+    }
+
+    private function getRandomKategori()
+    {
+        $array = ['kapsul', 'tablet'];
+        $random = rand(0, 1);
+        return $array[$random];
+    }
+
+    public function exportExcel()
+    {
+        $filename = "master_items_" . date('Ymd_His') . ".csv";
+
+        $items = \App\Models\MasterItem::all();
+
+        $headers = [
+            "Content-type" => "text/csv",
+            "Content-Disposition" => "attachment; filename=$filename",
+            "Pragma" => "no-cache",
+            "Cache-Control" => "must-revalidate, post-check=0, pre-check=0",
+            "Expires" => "0"
+        ];
+
+        $columns = ['Kode', 'Nama', 'Jenis', 'Harga Beli', 'Laba', 'Supplier'];
+
+        $callback = function () use ($items, $columns) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, $columns);
+
+            foreach ($items as $item) {
+                fputcsv($file, [
+                    $item->kode,
+                    $item->nama,
+                    $item->jenis,
+                    $item->harga_beli,
+                    $item->laba,
+                    $item->supplier
+                ]);
+            }
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 }

@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\KategoriController;
+use App\Http\Controllers\MasterItemsController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -31,3 +34,9 @@ Route::get('/master-items/delete/{id}', [App\Http\Controllers\MasterItemsControl
 
 
 Route::get('/master-items/update-random-data', [App\Http\Controllers\MasterItemsController::class, 'updateRandomData']);
+
+Route::get('/master-items/export-excel', [MasterItemsController::class, 'exportExcel']);
+
+Route::get('/kategoris', [KategoriController::class, 'index']);
+Route::get('/kategoris/form/{method}/{id?}', [KategoriController::class, 'formView']);
+Route::post('/kategoris/form/{method}/{id?}', [KategoriController::class, 'formSubmit']);
